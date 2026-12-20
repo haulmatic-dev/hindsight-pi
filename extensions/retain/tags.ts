@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { userInfo } from "node:os";
 import { basename, resolve } from "node:path";
 import type { HindsightConfig } from "../config.js";
 
@@ -42,9 +44,33 @@ export type TaxonomyKind = "transcript" | "lesson";
  * constantTags names one (a Hydra worker sets source:hydra-worker).
  */
 export const taxonomyTags = (config: Pick<HindsightConfig, "constantTags">, kind: TaxonomyKind): string[] => {
-  const source = (config.constantTags ?? []).find((tag) => tag.startsWith("source:")) ?? "source:pi";
-  return ["plane:experience", `kind:${kind}`, "tier:claimed", source];
+  const constant = config.constantTags ?? [];
+  const source = constant.find((tag) => tag.startsWith("source:")) ?? "source:pi";
+  const tags = ["plane:experience", `kind:${kind}`, "tier:claimed", source];
+  // dev: says who wrote it, like the Claude Code hook. Machine sources (Hydra workers) carry none.
+  const handle = source === "source:pi" && !constant.some((tag) => tag.startsWith("dev:")) ? devHandle() : "";
+  return handle ? [...tags, `dev:${handle}`] : tags;
 };
+
+let cachedHandle: string | undefined;
+
+/** HINDSIGHT_DEV, else the local part of git user.email (never the full address), else the OS login. */
+export const devHandle = (): string => {
+  if (cachedHandle !== undefined) return cachedHandle;
+  let raw = process.env.HINDSIGHT_DEV?.trim() ?? "";
+  if (!raw) {
+    try {
+      raw = execFileSync("git", ["config", "user.email"], { encoding: "utf8", timeout: 2000, stdio: ["ignore", "pipe", "ignore"] }).trim().split("@")[0];
+    } catch { raw = ""; }
+  }
+  if (!raw) {
+    try { raw = userInfo().username; } catch { raw = ""; }
+  }
+  cachedHandle = raw.toLowerCase().replace(/[^a-z0-9._-]/g, "");
+  return cachedHandle;
+};
+
+export const resetDevHandleForTests = (): void => { cachedHandle = undefined; };
 
 export const buildAutomaticTags = (config: Pick<HindsightConfig, "constantTags" | "projectName">, ctx: ScopeContext, storeMethod: "auto" | "tool"): string[] => {
   const cwd = cleanPath(ctx.cwd);
