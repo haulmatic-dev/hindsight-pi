@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Changed
+- pi writes now carry `dev:<handle>` like the Claude Code hook: `HINDSIGHT_DEV`,
+  else the local part of `git config user.email` (never the full address), else
+  the OS login. Machine sources (`source:hydra-worker`) and a `dev:` already in
+  `constantTags` are left alone.
 - Every retain now carries the shared memory tag taxonomy (hydra
   `docs/operations/memory-tag-taxonomy.md`): `plane:experience`, `kind:`,
   `tier:claimed`, `source:` and `project:<repo>`. Auto retains are
